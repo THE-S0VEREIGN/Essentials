@@ -6,10 +6,13 @@ import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -118,6 +121,31 @@ public class ToggleTest {
 
         runCommand("god", user, new String[] {});
         assertFalse(user.isGodModeEnabled());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    public void testDisablingGodModeForAnotherPlayer(final boolean allowOthers) throws Exception {
+        final User sender = ess.getUser(base1);
+        final PlayerMock otherPlayer = server.addPlayer("otherPlayer");
+        final User target = ess.getUser(otherPlayer);
+        target.setGodModeEnabled(true);
+        assertTrue(target.isGodModeEnabled());
+        base1.setOp(false);
+        base1.addAttachment(ess, "essentials.god", true);
+        base1.addAttachment(ess, "essentials.god.others", allowOthers);
+
+        // Test mode skips Bukkit permission lookups.
+        Essentials.TESTING = false;
+        try {
+            ess.getPermissionsHandler().checkPermissions();
+            assertTrue(sender.isAuthorized("essentials.god"));
+            assertEquals(allowOthers, sender.isAuthorized("essentials.god.others"));
+            runCommand("god", sender, new String[] {otherPlayer.getName(), "off"});
+            assertEquals(!allowOthers, target.isGodModeEnabled());
+        } finally {
+            Essentials.TESTING = true;
+        }
     }
 
     @Test
